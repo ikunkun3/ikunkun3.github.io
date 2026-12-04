@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <link rel="stylesheet" href="/assets/uni.9fac6beb.css">
+
+    <meta charset="UTF-8" />
+    <script>
+      var coverSupport =
+        'CSS' in window &&
+        typeof CSS.supports === 'function' &&
+        (CSS.supports('top: env(a)') || CSS.supports('top: constant(a)'))
+      document.write(
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no' +
+          (coverSupport ? ', viewport-fit=cover' : '') +
+          '" />'
+      )
+    </script>
+    <title>Sushi Mate</title>
+    <link rel="icon" href="/assets/favicon-kAbzaEGD.ico" />
+    <link rel="apple-touch-icon" href="/assets/icon-180-rp9KDw_x.png" />
+    <meta name="theme-color" content="#2D6EF7" />
+    <!--preload-links-->
+    <!--app-context-->
+    <script type="module" crossorigin src="/assets/index-B7goT5tG.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CSK_hhzl.css">
+      <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Sushi Mate">
+  <link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://testingcf.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://fastly.jsdelivr.net">
+  <link rel="dns-prefetch" href="https://testingcf.jsdelivr.net">
+  <link rel="modulepreload" href="/assets/index-B7goT5tG.js" crossorigin>
+</head>
+  <body>
+    <div id="app"><!--app-html--></div>
+  <script>
+// 1) ?reset 一键清空所有缓存与 Service Worker（发新版后老 SW 卡住时的急救键）
+// 2) 注册 SW，然后**空闲时**后台把世界菜单图一张张拉进缓存。
+// 预热的三个纪律（每一条都是踩坑换来的）：
+//   · 必须等主 JS 跑完、首屏出来之后再开始 —— 早一步就是抢登录页的带宽，
+//     手机上表现为「一直转圈，登录框半天不出来」。
+//   · 用 requestIdleCallback 排队，浏览器忙就自动往后让。
+//   · 并发 2、每张歇 120ms，且 document.hidden 时完全停下 ——
+//     1778 张图是「有网就慢慢补」，不是「必须一次拉完」。
+if ('serviceWorker' in navigator) {
+  if (/[?&]reset\b/.test(location.search)) {
+    try {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { r.unregister(); });
+      });
+      if (window.caches) caches.keys().then(function (ks) {
+        ks.forEach(function (k) { caches.delete(k); });
+      });
+    } catch (e) {}
+    setTimeout(function () { location.replace(location.pathname); }, 800);
+  } else {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+
+      // 先让首屏彻底稳住，再谈预热
+      setTimeout(function () {
+        var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1500); };
+        idle(function () {
+          navigator.serviceWorker.ready.then(function () {
+            var conn = navigator.connection || {};
+            if (conn.saveData) return null;
+            if (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g') return null;
+            return fetch('assets/img-list.json').then(function (r) { return r.json(); });
+          }).then(function (list) {
+            if (!list) return;
+            var i = 0, running = 0, CONC = 2;
+            function pump() {
+              if (document.hidden) { setTimeout(pump, 3000); return; }
+              while (running < CONC && i < list.length) {
+                var u = list[i++];
+                running++;
+                fetch(u, { cache: 'force-cache' }).catch(function () {}).then(function () {
+                  running--;
+                  setTimeout(pump, 120);
+                });
+              }
+            }
+            pump();
+          }).catch(function () {});
+        });
+      }, 2500);
+    });
+  }
+}
+</script>
+</body>
+</html>
